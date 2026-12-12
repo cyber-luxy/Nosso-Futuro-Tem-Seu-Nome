@@ -44,14 +44,48 @@ nav button:active{background:#ffffff20}nav button:disabled{opacity:.28}
 @keyframes out{to{transform:translateX(-12px) rotateY(-8deg);opacity:.45}}@keyframes in{from{transform:translateX(12px) rotateY(8deg);opacity:.45}to{transform:none;opacity:1}}
 @media(min-width:700px){header{height:48px;flex-basis:48px}main{padding:12px}#page{height:calc(100% - 8px)}nav{grid-template-columns:150px 1fr 150px 120px;padding:10px 20px}.progress,.track{grid-column:2}#fs{grid-column:4;grid-row:1}.controls{display:contents}}
 @media(prefers-reduced-motion:reduce){.flip-in,.flip-out{animation:none}}
+
+.progress{align-items:center;gap:10px}
+#where{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jumpbtn{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:4px 13px;border:1px solid #8a6a62;border-radius:18px;background:#ffffff0d;color:#f1e3c6;font:11px Georgia,serif;white-space:nowrap;cursor:pointer}
+.jumpbtn .jgo{color:#c6a56a;font-style:italic}
+.jumpbtn:active{background:#ffffff22}
+#toast{position:fixed;z-index:40;left:50%;top:calc(env(safe-area-inset-top,0px) + 50px);transform:translateX(-50%);display:flex;align-items:center;gap:12px;max-width:calc(100% - 24px);padding:9px 10px 9px 16px;border:1px solid #b99a65;border-radius:22px;background:#2b1620f2;color:#f4e8d2;font-size:13px;box-shadow:0 8px 26px #0008}
+#toast[hidden],#jumpwrap[hidden]{display:none}
+#toast button{flex:none;min-height:30px;padding:3px 12px;border:1px solid #b99a65;border-radius:16px;background:transparent;color:#e6d3b0;font:12px Georgia,serif;cursor:pointer}
+#jumpwrap{position:fixed;inset:0;z-index:50;display:flex;justify-content:center;align-items:flex-start;padding:7vh 14px 14px;background:#150a0fcc}
+#jumpbox{width:min(100%,400px);max-height:84vh;max-height:84dvh;display:flex;flex-direction:column;background:var(--paper);color:var(--ink);border:1px solid #d8c59e;border-radius:10px;box-shadow:0 14px 44px #000a;padding:20px 18px 16px;text-align:center}
+#jumpbox h2{font-size:25px;margin:2px 0 14px}
+#jumpform{display:flex;gap:8px}
+#jumpnum{flex:1;min-width:0;height:46px;padding:0 14px;border:1px solid #cdb98f;border-radius:23px;background:#fff;color:var(--ink);font:20px Georgia,serif;text-align:center;user-select:text;-webkit-user-select:text;outline:none}
+#jumpnum:focus{border-color:#ad8558;box-shadow:0 0 0 3px #c6a56a33}
+#jumpform button{flex:none;height:46px;padding:0 22px;border:0;border-radius:23px;background:#583744;color:#fbf1de;font:16px Georgia,serif;cursor:pointer}
+#jumperr{min-height:18px;margin:7px 0 4px;color:#a0505a;font-size:13px;font-style:italic}
+.jumplabel{margin:6px 0;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#9b8065}
+#jumplist{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;text-align:left;border-top:1px solid #e3d6bb;-webkit-overflow-scrolling:touch}
+#jumplist button{width:100%;display:flex;justify-content:space-between;gap:12px;padding:11px 4px;border:0;border-bottom:1px solid #eee3cc;background:none;color:var(--ink);font:15px Georgia,serif;text-align:left;cursor:pointer}
+#jumplist button span:last-child{flex:none;color:#a18e7b;font-size:12px;font-style:italic}
+#jumplist button:active{background:#f1e6d2}
+#jumpclose{margin-top:12px;align-self:center;padding:8px 22px;border:1px solid #cdb98f;border-radius:20px;background:none;color:#806d6c;font:14px Georgia,serif;cursor:pointer}
 </style></head>
 <body>
 <header>✦ uma história escrita pensando no amanhã ✦</header>
 <main><section id="page" aria-label="Página do livro" aria-live="polite"></section></main>
 <nav aria-label="Controles do livro">
 <button id="prev" disabled>← Anterior</button><button id="fs">⛶ Tela cheia</button><button id="next">Próximo →</button>
-<div class="progress"><span id="where">Capa</span><span id="count">1 / 1</span></div><div class="track"><div id="fill"></div></div>
+<div class="progress"><span id="where">Capa</span><button type="button" id="jump" class="jumpbtn" aria-label="Ir para uma página"><span id="count">1 / 1</span><span class="jgo">ir para…</span></button></div><div class="track"><div id="fill"></div></div>
 </nav>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<div id="jumpwrap" hidden>
+<div id="jumpbox" role="dialog" aria-modal="true" aria-labelledby="jumptitle">
+<div class="eyebrow">procurar</div>
+<h2 id="jumptitle">Ir para a página</h2>
+<form id="jumpform" autocomplete="off"><input id="jumpnum" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="número" aria-label="Número da página"><button type="submit">Ir</button></form>
+<div id="jumperr" role="alert"></div>
+<div class="jumplabel">ou escolha um ponto do livro</div>
+<div id="jumplist"></div>
+<button type="button" id="jumpclose">Fechar</button>
+</div></div>
 <script>
 (()=>{
 const chapters=[
@@ -114,7 +148,7 @@ else if(p.kind==='back')html=`<article class="paper backcover"><div class="orn">
 else if(p.kind==='chapter')html=`<article class="paper chapter"><div class="chapter-no">capítulo ${p.no}</div><div class="orn">✦ ❦ ✦</div><h2>${esc(p.title)}</h2><p class="chapter-sub">${esc(p.sub)}</p><div class="orn">✧</div></article>`;
 else {html=`<article class="paper"><div class="eyebrow">${esc(p.sub||'uma página do nosso futuro')}</div><div class="orn">✦</div><h2>${esc(p.title)}</h2><div class="prose">${p.paras.map(x=>`<p>${esc(x)}</p>`).join('')}</div><div class="folio"><span>Nosso Futuro Tem Seu Nome</span><span>${current+1}</span></div></article>`;}
 pageEl.innerHTML=html;const paper=pageEl.querySelector('.paper');if(paper)paper.scrollTop=0;
-count.textContent=`${current+1} / ${pages.length}`;where.textContent=p.kind==='cover'?'Capa':p.kind==='back'?'Contracapa':p.kind==='chapter'?p.title:p.title;fill.style.width=`${(current+1)/pages.length*100}%`;prev.disabled=current===0;next.disabled=current===pages.length-1;}
+count.textContent=`${current+1} / ${pages.length}`;where.textContent=p.kind==='cover'?'Capa':p.kind==='back'?'Contracapa':p.kind==='chapter'?p.title:p.title;fill.style.width=`${(current+1)/pages.length*100}%`;prev.disabled=current===0;next.disabled=current===pages.length-1;save();}
 function turn(d){if(busy)return;const t=current+d;if(t<0||t>=pages.length)return;busy=true;pageEl.classList.remove('flip-in','flip-out');pageEl.classList.add('flip-out');setTimeout(()=>{current=t;render();pageEl.classList.remove('flip-out');pageEl.classList.add('flip-in');setTimeout(()=>{pageEl.classList.remove('flip-in');busy=false},160)},160)}
 prev.addEventListener('click',()=>turn(-1));next.addEventListener('click',()=>turn(1));
 pageEl.addEventListener('pointerdown',e=>{
@@ -139,8 +173,40 @@ pageEl.addEventListener('pointerup',finishSwipe);
 pageEl.addEventListener('pointercancel',e=>{if(e.pointerId===activePointer){pointerDown=false;activePointer=null;pageEl.classList.remove('dragging')}});
 pageEl.addEventListener('lostpointercapture',()=>{pointerDown=false;activePointer=null;pageEl.classList.remove('dragging')});
 pageEl.addEventListener('contextmenu',e=>e.preventDefault());
-document.addEventListener('keydown',e=>{if(['ArrowRight','PageDown'].includes(e.key)){e.preventDefault();turn(1)}if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();turn(-1)}});
+document.addEventListener('keydown',e=>{if(jumpOpen)return;if(['ArrowRight','PageDown'].includes(e.key)){e.preventDefault();turn(1)}if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();turn(-1)}});
 document.getElementById('fs').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){}});
+/* ---- salvamento automático + ir para página ---- */
+const SAVE_KEY='nosso-futuro:pagina';
+function save(){try{localStorage.setItem(SAVE_KEY,String(current))}catch(_){}}
+function load(){try{const v=parseInt(localStorage.getItem(SAVE_KEY),10);return v>=0&&v<pages.length?v:0}catch(_){return 0}}
+const toast=document.getElementById('toast'),jumpWrap=document.getElementById('jumpwrap'),jumpForm=document.getElementById('jumpform'),jumpNum=document.getElementById('jumpnum'),jumpErr=document.getElementById('jumperr'),jumpList=document.getElementById('jumplist'),jumpBtn=document.getElementById('jump');
+let jumpOpen=false,toastTimer=0;
+function nice(t){t=String(t||'');return t.charAt(0)+t.slice(1).toLowerCase()}
+function hideToast(){toast.hidden=true;clearTimeout(toastTimer)}
+function showToast(msg,label,fn){toast.textContent='';const s=document.createElement('span');s.textContent=msg;toast.appendChild(s);if(fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>{hideToast();fn()});toast.appendChild(b)}toast.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(hideToast,7000)}
+function goTo(i){closeJump();if(i!==current)turn(i-current)}
+function openJump(){hideToast();jumpOpen=true;jumpErr.textContent='';jumpNum.value='';jumpNum.placeholder='1 a '+pages.length;jumpWrap.hidden=false;jumpNum.focus()}
+function closeJump(){if(!jumpOpen)return;jumpOpen=false;jumpWrap.hidden=true;jumpNum.blur()}
+function buildList(){
+ const items=[];let last=null;
+ pages.forEach((p,i)=>{
+  if(p.kind==='cover')items.push(['Capa',i]);
+  else if(p.kind==='back')items.push(['Contracapa',i]);
+  else if(p.kind==='opening')items.push([nice(p.title),i]);
+  else{const g=p.kind==='chapter'?p.title:p.chapter;if(g&&g!==last)items.push([(p.kind==='chapter'?'Cap. '+p.no+' · ':'')+nice(g),i]);last=g}
+ });
+ jumpList.textContent='';
+ items.forEach(([label,i])=>{const b=document.createElement('button');b.type='button';const a=document.createElement('span');a.textContent=label;const n=document.createElement('span');n.textContent='pág. '+(i+1);b.append(a,n);b.addEventListener('click',()=>goTo(i));jumpList.appendChild(b)});
+}
+jumpBtn.addEventListener('click',openJump);
+document.getElementById('jumpclose').addEventListener('click',closeJump);
+jumpWrap.addEventListener('click',e=>{if(e.target===jumpWrap)closeJump()});
+jumpNum.addEventListener('input',()=>{jumpNum.value=jumpNum.value.replace(/\D/g,'');jumpErr.textContent=''});
+jumpForm.addEventListener('submit',e=>{e.preventDefault();const n=parseInt(jumpNum.value,10);if(!(n>=1&&n<=pages.length)){jumpErr.textContent='Digite um número de 1 a '+pages.length+'.';jumpNum.focus();return}goTo(n-1)});
+document.addEventListener('keydown',e=>{if(jumpOpen&&e.key==='Escape')closeJump()});
+buildList();
+current=load();
 render();
+if(current>0)showToast('Retomando da página '+(current+1)+' de '+pages.length,'Voltar ao início',()=>goTo(0));
 })();
 </script></body></html>
